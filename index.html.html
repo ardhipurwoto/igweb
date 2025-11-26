@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Instagram Profile Web - Multi Akun (JSON Backup)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #fafafa;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 800px;
+      margin: auto;
+      padding: 20px;
+    }
+    .account-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    select, button {
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    .profile {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+    .profile img {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .stats {
+      display: flex;
+      gap: 15px;
+      margin: 10px 0;
+    }
+    .stats input, .bio input, .bio textarea {
+      width: 100%;
+      padding: 4px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .highlights {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      margin: 15px 0;
+    }
+    .highlight {
+      text-align: center;
+      position: relative;
+    }
+    .highlight img {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 1px solid #aaa;
+      object-fit: cover;
+    }
+    .highlight button {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: red;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .grid-item {
+      position: relative;
+      aspect-ratio: 4/5;
+    }
+    .grid-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .grid-item.uploaded img {
+      opacity: 0.4;
+    }
+    .delete-btn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background: red;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .modal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+    .modal-content {
+      background: white;
+      padding: 20px;
+      width: 300px;
+      border-radius: 10px;
+      position: relative;
+    }
+    .modal-content input, .modal-content textarea {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 5px;
+    }
+    .close {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      cursor: pointer;
+      font-size: 20px;
+    }
+    label.upload {
+      display: inline-block;
+      padding: 6px 10px;
+      background: #ddd;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    label.upload input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Pilih Akun -->
+  <div class="account-bar">
+    <div>
+      <label>Pilih Akun:</label>
+      <select id="accountSelect" onchange="switchAccount(this.value)"></select>
+    </div>
+    <button onclick="createNewAccount()">➕ New Akun</button>
+  </div>
+
+  <!-- Profil -->
+  <div class="profile">
+    <div>
+      <img id="profilePic" src="https://via.placeholder.com/100" alt="Profile">
+      <label class="upload">Ganti Foto
+        <input type="file" onchange="changeProfilePic(event)">
+      </label>
+    </div>
+    <div style="flex: 1">
+      <input id="username" type="text" value="Akun Baru" />
+      <div class="stats">
+        <div><label>Post</label><input type="number" id="postCount" value="0" /></div>
+        <div><label>Followers</label><input type="text" id="followerCount" value="0" /></div>
+        <div><label>Following</label><input type="number" id="followingCount" value="0" /></div>
+      </div>
+      <div class="bio">
+        <input type="text" value="Bio" />
+        <textarea rows="2">Deskripsi singkat</textarea>
+        <input type="text" value="linkbio.com" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Sorotan -->
+  <h3>Sorotan</h3>
+  <div class="highlights" id="highlightList"></div>
+  <label class="upload">Tambah Sorotan
+    <input type="file" onchange="addHighlight(event)">
+  </label>
+
+  <!-- Postingan -->
+  <h3>Postingan</h3>
+  <label class="upload">Tambah Foto
+    <input type="file" accept="image/*" onchange="addImage(event)">
+  </label>
+  <div class="grid" id="imageGrid"></div>
+
+  <!-- Tombol Simpan -->
+  <div style="margin-top: 10px;">
+    <button onclick="saveToLocal()" style="padding: 8px 14px; font-weight: bold;">💾 Simpan Semua Perubahan</button>
+  </div>
+
+  <!-- Ekspor & Impor JSON -->
+  <hr style="margin: 30px 0;" />
+  <h3>🔁 Ekspor / Impor Data Akun</h3>
+  <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+    <button onclick="exportData()" style="padding: 6px 12px;">⬇ Ekspor Data Akun Ini</button>
+    <label class="upload">
+      ⬆ Impor dari File JSON
+      <input type="file" accept=".json" onchange="importData(event)">
+    </label>
+  </div>
+</div>
+
+<!-- Modal Post -->
+<div class="modal" id="modal" style="display:none">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal()">×</span>
+    <img id="modalImage" src="" style="width:100%; border-radius:6px; margin-bottom:10px;">
+    <textarea id="captionInput" rows="3" placeholder="Caption"></textarea>
+    <input id="scheduleInput" type="datetime-local">
+    <label><input type="checkbox" id="uploadedCheck"> Sudah diunggah</label>
+    <button onclick="saveImageInfo()">Simpan</button>
+  </div>
+</div>
+
+<script>
+  let images = [];
+  let currentEditIndex = null;
+  let currentAccount = '';
+
+  function saveToLocal() {
+    if (!currentAccount) return;
+    localStorage.setItem("savedImages_" + currentAccount, JSON.stringify(images));
+    alert("✅ Data akun '" + currentAccount + "' disimpan!");
+  }
+
+  function loadFromLocal() {
+    if (!currentAccount) return;
+    const data = localStorage.getItem("savedImages_" + currentAccount);
+    images = data ? JSON.parse(data) : [];
+    renderImages();
+  }
+
+  function switchAccount(name) {
+    if (currentAccount) saveToLocal();
+    currentAccount = name;
+    loadFromLocal();
+  }
+
+  function createNewAccount() {
+    const name = prompt("Nama akun baru:");
+    if (!name) return;
+    if (localStorage.getItem("savedImages_" + name)) {
+      alert("Akun sudah ada!");
+      return;
+    }
+    localStorage.setItem("savedImages_" + name, "[]");
+    loadAccountList();
+    document.getElementById("accountSelect").value = name;
+    switchAccount(name);
+  }
+
+  function loadAccountList() {
+    const select = document.getElementById("accountSelect");
+    select.innerHTML = "";
+    for (let key in localStorage) {
+      if (key.startsWith("savedImages_")) {
+        const name = key.replace("savedImages_", "");
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      }
+    }
+    if (!currentAccount && select.options.length > 0) {
+      currentAccount = select.options[0].value;
+      select.value = currentAccount;
+    }
+    loadFromLocal();
+  }
+
+  function changeProfilePic(e) {
+    const file = e.target.files[0];
+    if (file) {
+      document.getElementById("profilePic").src = URL.createObjectURL(file);
+    }
+  }
+
+  function addHighlight(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const div = document.createElement("div");
+      div.className = "highlight";
+      div.innerHTML = `
+        <img src="${reader.result}" />
+        <input type="text" placeholder="Nama" style="width:60px; font-size:12px;" />
+        <button onclick="this.parentElement.remove()">❌</button>
+      `;
+      document.getElementById("highlightList").appendChild(div);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function addImage(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const post = { src: reader.result, caption: '', schedule: '', uploaded: false };
+      images.push(post);
+      renderImages();
+      saveToLocal();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderImages() {
+    const grid = document.getElementById("imageGrid");
+    grid.innerHTML = "";
+    images.forEach((img, i) => {
+      const div = document.createElement("div");
+      div.className = "grid-item" + (img.uploaded ? " uploaded" : "");
+      div.innerHTML = `
+        <img src="${img.src}" onclick="openModal(${i})" />
+        <button class="delete-btn" onclick="deleteImage(${i})">×</button>
+      `;
+      grid.appendChild(div);
+    });
+  }
+
+  function deleteImage(index) {
+    if (confirm("Hapus gambar ini?")) {
+      images.splice(index, 1);
+      renderImages();
+      saveToLocal();
+    }
+  }
+
+  function openModal(index) {
+    currentEditIndex = index;
+    const img = images[index];
+    document.getElementById("modalImage").src = img.src;
+    document.getElementById("captionInput").value = img.caption;
+    document.getElementById("scheduleInput").value = img.schedule;
+    document.getElementById("uploadedCheck").checked = img.uploaded;
+    document.getElementById("modal").style.display = "flex";
+  }
+
+  function closeModal() {
+    document.getElementById("modal").style.display = "none";
+  }
+
+  function saveImageInfo() {
+    const img = images[currentEditIndex];
+    img.caption = document.getElementById("captionInput").value;
+    img.schedule = document.getElementById("scheduleInput").value;
+    img.uploaded = document.getElementById("uploadedCheck").checked;
+    renderImages();
+    saveToLocal();
+    closeModal();
+  }
+
+  // Ekspor file JSON
+  function exportData() {
+    if (!currentAccount) {
+      alert("⚠️ Pilih akun terlebih dahulu!");
+      return;
+    }
+    const data = localStorage.getItem("savedImages_" + currentAccount);
+    if (!data) {
+      alert("⚠️ Tidak ada data untuk diekspor.");
+      return;
+    }
+    const blob = new Blob([data], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = currentAccount + "_data.json";
+    a.click();
+  }
+
+  // Impor file JSON
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file || !currentAccount) {
+      alert("⚠️ Pilih akun terlebih dahulu sebelum impor.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data)) throw "Format salah";
+        localStorage.setItem("savedImages_" + currentAccount, JSON.stringify(data));
+        loadFromLocal();
+        alert("✅ Data berhasil diimpor ke akun '" + currentAccount + "'");
+      } catch (e) {
+        alert("❌ Gagal mengimpor. Pastikan file JSON valid dan berasal dari ekspor sebelumnya.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  window.onload = loadAccountList;
+</script>
+
+</body>
+</html>
